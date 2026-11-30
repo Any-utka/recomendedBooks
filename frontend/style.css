@@ -247,12 +247,6 @@ h1, h2, h3, h4 {
 }
 
 /* ===== DASHBOARD TAB ===== */
-.dashboard-wrap {
-  max-width: 1200px;
-  margin: 36px auto;
-  padding: 0 24px 60px;
-}
-
 .kpi-row {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
@@ -722,4 +716,87 @@ h1, h2, h3, h4 {
 
 .modal .info-note {
   margin-top: 0;
+}
+
+/* ===== ДАШБОРД: БОКОВАЯ ПАНЕЛЬ ФИЛЬТРОВ ===== */
+.filter-title {
+  font-family: 'Source Serif 4', serif;
+  font-size: 20px;
+  color: #FAF6EC;
+  margin: 0 0 8px;
+}
+
+.filter-group {
+  margin-bottom: 22px;
+}
+
+.filter-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #C9BFAE;
+  margin-bottom: 10px;
+}
+
+.period-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.period-btn {
+  padding: 9px 10px;
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  border: 1px solid #3A3226;
+  border-radius: 6px;
+  background: #2C2618;
+  color: #C9BFAE;
+  cursor: pointer;
+  transition: 0.15s;
+}
+
+.period-btn:hover {
+  border-color: #8A3324;
+  color: #FAF6EC;
+}
+
+.period-btn.active {
+  background: #8A3324;
+  border-color: #8A3324;
+  color: #FAF6EC;
+}
+
+.date-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.date-row label {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  align-items: center;
+  font-size: 12px;
+  color: #8F8574;
+}
+
+.sidebar select.dark-input,
+.sidebar input[type="date"].dark-input {
+  width: 100%;
+  box-sizing: border-box;
+  color-scheme: dark; /* светлая иконка календаря на тёмном фоне */
+}
+
+.filter-reset {
+  width: 100%;
+}
+
+.active-filters {
+  font-size: 13px;
+  font-weight: 500;
+  color: #8A3324;
+  margin: -12px 0 18px;
 }

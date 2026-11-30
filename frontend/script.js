@@ -165,10 +165,98 @@ function barConfig(labels, values, horizontal = false) {
 // Длинные названия книг обрезаем, чтобы подписи помещались на графике
 const shorten = (text, max = 32) => text.length > max ? text.slice(0, max) + "…" : text;
 
+// ----- Фильтры дашборда -----
+const liveFilters = { genre: "", date_from: "", date_to: "" };
+
+// Дата в формате ГГГГ-ММ-ДД по местному времени (toISOString дал бы время UTC)
+const localISO = d =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+const formatDay = iso => iso.split("-").reverse().join("."); // "2026-11-30" -> "30.11.2026"
+
+function setPeriodButton(days) {
+  document.querySelectorAll(".period-btn").forEach(b => b.classList.toggle("active", b.dataset.days === days));
+}
+
+function syncDateInputs() {
+  const from = document.getElementById("filterFrom");
+  const to = document.getElementById("filterTo");
+  from.value = liveFilters.date_from;
+  to.value = liveFilters.date_to;
+  to.min = liveFilters.date_from; // нельзя выбрать "по" раньше, чем "с"
+  from.max = liveFilters.date_to;
+}
+
+// Быстрый выбор периода: Сегодня / 7 дней / 30 дней / Всё время
+document.querySelectorAll(".period-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    if (btn.dataset.days === "all") {
+      liveFilters.date_from = "";
+      liveFilters.date_to = "";
+    } else {
+      const today = new Date();
+      const from = new Date();
+      from.setDate(today.getDate() - (Number(btn.dataset.days) - 1));
+      liveFilters.date_from = localISO(from);
+      liveFilters.date_to = localISO(today);
+    }
+    setPeriodButton(btn.dataset.days);
+    syncDateInputs();
+    loadLiveStats();
+  });
+});
+
+// Свой период через календарь
+["filterFrom", "filterTo"].forEach(id => {
+  document.getElementById(id).addEventListener("change", () => {
+    liveFilters.date_from = document.getElementById("filterFrom").value;
+    liveFilters.date_to = document.getElementById("filterTo").value;
+    setPeriodButton(liveFilters.date_from || liveFilters.date_to ? "" : "all");
+    syncDateInputs();
+    loadLiveStats();
+  });
+});
+
+document.getElementById("filterGenre").addEventListener("change", (e) => {
+  liveFilters.genre = e.target.value;
+  loadLiveStats();
+});
+
+document.getElementById("resetFilters").addEventListener("click", () => {
+  liveFilters.genre = "";
+  liveFilters.date_from = "";
+  liveFilters.date_to = "";
+  document.getElementById("filterGenre").value = "";
+  setPeriodButton("all");
+  syncDateInputs();
+  loadLiveStats();
+});
+
+// Список жанров берётся из лога — только жанры, по которым были запросы
+function fillGenreFilter(genres) {
+  const select = document.getElementById("filterGenre");
+  select.innerHTML = `<option value="">Все жанры</option>` +
+    genres.map(g => `<option value="${g.genre}">${g.genre} (${g.count})</option>`).join("");
+  select.value = liveFilters.genre;
+}
+
+function describeFilters(total) {
+  const genre = liveFilters.genre || "все жанры";
+  let period = "всё время";
+  if (liveFilters.date_from && liveFilters.date_to) period = `${formatDay(liveFilters.date_from)} – ${formatDay(liveFilters.date_to)}`;
+  else if (liveFilters.date_from) period = `с ${formatDay(liveFilters.date_from)}`;
+  else if (liveFilters.date_to) period = `по ${formatDay(liveFilters.date_to)}`;
+  return `Показано: ${genre} · ${period} · запросов: ${total}`;
+}
+
 async function loadLiveStats() {
+  // в запрос передаём только заполненные фильтры
+  const params = new URLSearchParams();
+  Object.entries(liveFilters).forEach(([key, value]) => { if (value) params.append(key, value); });
+
   let s;
   try {
-    const res = await fetch(`${API_URL}/live-stats`);
+    const res = await fetch(`${API_URL}/live-stats?${params}`);
     if (!res.ok) throw new Error(res.status);
     s = await res.json();
   } catch (e) {
@@ -176,8 +264,16 @@ async function loadLiveStats() {
     return;
   }
 
+  fillGenreFilter(s.filters.genres);
+  document.getElementById("activeFilters").textContent = describeFilters(s.total_events);
+
   const hasData = s.total_events > 0;
-  document.getElementById("liveEmpty").style.display = hasData ? "none" : "block";
+  const filtered = liveFilters.genre || liveFilters.date_from || liveFilters.date_to;
+  const emptyBox = document.getElementById("liveEmpty");
+  emptyBox.textContent = filtered
+    ? "Для выбранных фильтров нет запросов — измени период или жанр."
+    : "Пока нет ни одной подборки — сделай несколько рекомендаций на других вкладках, и здесь появятся графики.";
+  emptyBox.style.display = hasData ? "none" : "block";
   document.getElementById("liveContent").style.display = hasData ? "block" : "none";
   if (!hasData) return;
 
@@ -203,7 +299,7 @@ async function loadLiveStats() {
   drawChart("chartPerDay", {
     type: "line",
     data: {
-      labels: s.per_day.labels.map(d => d.slice(5)), // "2026-11-03" -> "11-03"
+      labels: s.per_day.labels.map(d => formatDay(d).slice(0, 5)), // "2026-11-03" -> "03.11"
       datasets: [{ data: s.per_day.values, borderColor: ACCENT, backgroundColor: ACCENT_SOFT, fill: true, tension: 0.3 }],
     },
     options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },

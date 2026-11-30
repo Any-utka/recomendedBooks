@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <title>Book Recommender</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 </head>
@@ -118,36 +118,70 @@
 
   <!-- ==== ВКЛАДКА: ДАШБОРД ==== -->
   <section id="tab-analytics" class="tab-content">
-    <div class="dashboard-wrap">
+    <div class="layout">
 
-      <!-- Живая аналитика: строится по логу запросов пользователей -->
-      <div class="dashboard-head">
-        <h2 class="panel-title">Живая аналитика</h2>
-        <button id="refreshLive" class="btn">Обновить</button>
-      </div>
-      <p class="dashboard-sub">Что ищут пользователи и насколько уверенно работает модель — по всем подборкам, сделанным на сайте.</p>
-      <div id="liveEmpty" class="info-note" style="display:none;">Пока нет ни одной подборки — сделай несколько рекомендаций на других вкладках, и здесь появятся графики.</div>
+      <!-- Боковая панель с фильтрами живой аналитики -->
+      <aside class="sidebar">
+        <h3 class="filter-title">Фильтры</h3>
+        <p class="sidebar-hint">Фильтры меняют живую аналитику: KPI, графики и списки. Сообщения в чат и поиск в Google Books не привязаны к жанру — при выборе жанра они не учитываются.</p>
 
-      <div id="liveContent">
-        <div id="liveKpiRow" class="kpi-row"></div>
-        <div class="chart-grid">
-          <div class="chart-card"><h3>Подборки по дням</h3><canvas id="chartPerDay"></canvas></div>
-          <div class="chart-card"><h3>Распределение сходства в подборках</h3><canvas id="chartSimilarity"></canvas>
-            <p>Левый столбец (0–0.2) — рекомендации, в которых модель не уверена.</p></div>
-          <div class="chart-card"><h3>Самые запрашиваемые книги</h3><canvas id="chartTopBooks"></canvas></div>
-          <div class="chart-card"><h3>Самые запрашиваемые жанры</h3><canvas id="chartTopGenres"></canvas></div>
+        <div class="filter-group">
+          <div class="filter-label">Период</div>
+          <div class="period-buttons">
+            <button class="period-btn" data-days="1">Сегодня</button>
+            <button class="period-btn" data-days="7">7 дней</button>
+            <button class="period-btn" data-days="30">30 дней</button>
+            <button class="period-btn active" data-days="all">Всё время</button>
+          </div>
+          <div class="date-row">
+            <label>с <input type="date" id="filterFrom" class="dark-input"></label>
+            <label>по <input type="date" id="filterTo" class="dark-input"></label>
+          </div>
         </div>
-        <div class="chart-card missing-card">
-          <h3>Ищут, но нет в каталоге</h3>
-          <p>Книги, для которых пользователи искали похожие через «Новую книгу» или чат, — кандидаты на закупку.</p>
-          <div id="missingBooks"></div>
-        </div>
-      </div>
 
-      <!-- Статичная аналитика каталога (графики из Jupyter-ноутбука) -->
-      <h2 class="panel-title section-gap">Каталог</h2>
-      <div id="kpiRow" class="kpi-row"></div>
-      <div id="chartGrid" class="chart-grid"></div>
+        <div class="filter-group">
+          <div class="filter-label">Жанр</div>
+          <select id="filterGenre" class="dark-input">
+            <option value="">Все жанры</option>
+          </select>
+        </div>
+
+        <button id="resetFilters" class="btn btn-secondary filter-reset">Сбросить фильтры</button>
+      </aside>
+
+      <main class="main-panel">
+        <!-- Живая аналитика: строится по логу запросов пользователей -->
+        <div class="dashboard-head">
+          <h2 class="panel-title">Живая аналитика</h2>
+          <button id="refreshLive" class="btn">Обновить</button>
+        </div>
+        <p class="dashboard-sub">Что ищут пользователи и насколько уверенно работает модель — по всем подборкам, сделанным на сайте.</p>
+        <p id="activeFilters" class="active-filters"></p>
+        <div id="liveEmpty" class="info-note" style="display:none;"></div>
+
+        <div id="liveContent">
+          <div id="liveKpiRow" class="kpi-row"></div>
+          <div class="chart-grid">
+            <div class="chart-card"><h3>Подборки по дням</h3><canvas id="chartPerDay"></canvas></div>
+            <div class="chart-card"><h3>Распределение сходства в подборках</h3><canvas id="chartSimilarity"></canvas>
+              <p>Левый столбец (0–0.2) — рекомендации, в которых модель не уверена.</p></div>
+            <div class="chart-card"><h3>Самые запрашиваемые книги</h3><canvas id="chartTopBooks"></canvas></div>
+            <div class="chart-card"><h3>Самые запрашиваемые жанры</h3><canvas id="chartTopGenres"></canvas></div>
+          </div>
+          <div class="chart-card missing-card">
+            <h3>Ищут, но нет в каталоге</h3>
+            <p>Книги, для которых пользователи искали похожие через «Новую книгу» или чат, — кандидаты на закупку.</p>
+            <div id="missingBooks"></div>
+          </div>
+        </div>
+
+        <!-- Статичная аналитика каталога (графики из Jupyter-ноутбука) -->
+        <h2 class="panel-title section-gap">Каталог</h2>
+        <p class="dashboard-sub">Весь каталог книг — этот раздел от фильтров не зависит.</p>
+        <div id="kpiRow" class="kpi-row"></div>
+        <div id="chartGrid" class="chart-grid"></div>
+      </main>
+
     </div>
   </section>
 <!-- ==== ОКНО: ПИСЬМО С ПОДБОРКОЙ (human-in-the-loop) ==== -->
@@ -192,6 +226,6 @@
   </div>
 </div>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="script.js?v=6"></script>
+  <script src="script.js?v=7"></script>
 </body>
 </html>

@@ -39,12 +39,51 @@ def _read_events():
     return events
 
 
-def get_live_stats(total_books: int, days: int = 14):
-    events = _read_events()
+def _parse_day(value):
+    """'2026-11-30' -> date; пустое значение -> None"""
+    return datetime.strptime(value, "%Y-%m-%d").date() if value else None
 
-    # --- Активность по дням (последние N дней, включая дни без запросов) ---
+
+def get_live_stats(total_books: int, genre: str = None, date_from: str = None, date_to: str = None):
+    """Живая аналитика с фильтрами по жанру и периоду.
+    date_from / date_to — строки 'ГГГГ-ММ-ДД' (включительно). Пустые значения = без ограничения"""
+    all_events = _read_events()
+    start, end = _parse_day(date_from), _parse_day(date_to)
+
+    # --- Варианты фильтров считаем по ВСЕМ событиям, чтобы список жанров не исчезал при фильтрации ---
+    genre_counts = Counter(e["source_genre"] for e in all_events if e.get("source_genre"))
+    all_days = sorted(e["time"][:10] for e in all_events)
+    filters = {
+        "genres": [{"genre": g, "count": c} for g, c in genre_counts.most_common()],
+        "min_date": all_days[0] if all_days else None,
+        "max_date": all_days[-1] if all_days else None,
+    }
+
+    # --- Применяем фильтры ---
+    events = all_events
+    if start:
+        events = [e for e in events if e["time"][:10] >= start.isoformat()]
+    if end:
+        events = [e for e in events if e["time"][:10] <= end.isoformat()]
+    if genre:
+        # события без жанра (сообщения в чат, поиск в Google) к жанру не относятся — отбрасываем
+        events = [e for e in events if e.get("source_genre") == genre]
+
+    # --- Активность по дням: весь выбранный период (по умолчанию — от первого запроса до сегодня) ---
     today = datetime.now().date()
-    day_labels = [(today - timedelta(days=i)).isoformat() for i in range(days - 1, -1, -1)]
+    last_day = end or today
+    if start:
+        first_day = start
+    elif events:
+        first_day = _parse_day(min(e["time"][:10] for e in events))
+    else:
+        first_day = last_day - timedelta(days=13)
+    if (last_day - first_day).days < 6:  # минимум неделя, чтобы график не был из одной точки
+        first_day = last_day - timedelta(days=6)
+    if (last_day - first_day).days > 89:  # не больше 90 точек на графике
+        first_day = last_day - timedelta(days=89)
+    n_days = max((last_day - first_day).days + 1, 1)
+    day_labels = [(first_day + timedelta(days=i)).isoformat() for i in range(n_days)]
     per_day = Counter(e["time"][:10] for e in events)
 
     # --- Спрос: какие книги и жанры запрашивают ---
@@ -75,6 +114,8 @@ def get_live_stats(total_books: int, days: int = 14):
         bins[min(int(max(s, 0) * 5), 4)] += 1
 
     return {
+        "filters": filters,
+        "applied": {"genre": genre, "date_from": date_from, "date_to": date_to},
         "total_events": len(events),
         "by_type": dict(Counter(e["type"] for e in events)),
         "per_day": {"labels": day_labels, "values": [per_day.get(d, 0) for d in day_labels]},

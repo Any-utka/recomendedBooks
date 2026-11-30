@@ -148,8 +148,11 @@ def recommend_new(book: NewBook, n: int = 5):
 
 # ---------- Живая аналитика по логу запросов ----------
 @app.get("/live-stats")
-def live_stats():
-    return analytics.get_live_stats(total_books=len(model.df))
+def live_stats(genre: Optional[str] = None, date_from: Optional[str] = None, date_to: Optional[str] = None):
+    try:
+        return analytics.get_live_stats(len(model.df), genre or None, date_from or None, date_to or None)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Дата должна быть в формате ГГГГ-ММ-ДД")
 
 
 # ---------- RPA: email с подборкой (human-in-the-loop) ----------
@@ -173,5 +176,9 @@ def email_send(req: EmailRequest):
     if not ok:
         raise HTTPException(status_code=502, detail=error)
 
-    analytics.log_event("email_sent", book_id=req.book_id)
+    # жанр книги пишем в лог, чтобы письма тоже учитывались в фильтре по жанру на дашборде
+    genre = None
+    if req.book_id is not None and 0 <= req.book_id < len(model.df):
+        genre = model.df.iloc[req.book_id]["genre"]
+    analytics.log_event("email_sent", book_id=req.book_id, source_genre=genre)
     return {"status": "sent"}
